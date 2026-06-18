@@ -30,7 +30,7 @@ pin-utils = "0.1.0"
 criterion = "0.7"
 crossbeam = "0.8" # For channel benchmarks
 lazy_static = "1.4.0"
-rand = "0.9"
+rand = "0.10"
 async-std = "1.4" # For benchmarks
 tokio = { version = "1.14", features = ["full"] } # For channel benchmarks
 signal-hook = "0.4" # For cancellation example
