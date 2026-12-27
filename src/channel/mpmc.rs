@@ -366,6 +366,19 @@ where
 /// Values can be sent into the channel through `send`.
 /// The returned Future will get resolved when the value has been stored
 /// inside the channel.
+///
+/// Sharing a channel across threads requires a [`Send`] buffer, even when
+/// the items themselves are [`Send`].
+///
+/// ```compile_fail
+/// use futures_intrusive::{buffer::RingBuf, channel::GenericChannel};
+///
+/// fn share<M: lock_api::RawMutex + Sync, A: RingBuf<Item = u8>>() {
+///     fn require_sync<T: Sync>() {}
+///     // A must also be Send.
+///     require_sync::<GenericChannel<M, u8, A>>();
+/// }
+/// ```
 pub struct GenericChannel<MutexType: RawMutex, T, A>
 where
     A: RingBuf<Item = T>,
@@ -381,11 +394,12 @@ where
     A: RingBuf<Item = T> + Send,
 {
 }
-// The channel is thread-safe as long as a thread-safe mutex is used
+// The mutex serializes access, but different threads can access the buffer
+// in turn. Both the buffer and its items must be transferable.
 unsafe impl<MutexType: RawMutex + Sync, T: Send, A> Sync
     for GenericChannel<MutexType, T, A>
 where
-    A: RingBuf<Item = T>,
+    A: RingBuf<Item = T> + Send,
 {
 }
 
