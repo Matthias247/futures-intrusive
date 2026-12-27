@@ -150,20 +150,18 @@ impl TimerState {
             // Safety: We ensure that any node in the heap remains alive
             unsafe {
                 let entry = first.as_mut();
-                let first_expiry = entry.expiry;
-                if now >= first_expiry {
-                    // The timer is expired.
-                    entry.state = PollState::Expired;
-                    if let Some(task) = entry.task.take() {
-                        task.wake();
-                    }
-                } else {
+                if now < entry.expiry {
                     // Remaining timers are not expired
                     break;
                 }
 
-                // Remove the expired timer
+                // Unlink before calling the waker. If it panics, Drop sees
+                // Expired and will not try to remove the entry itself.
                 self.waiters.remove(entry);
+                entry.state = PollState::Expired;
+                if let Some(task) = entry.task.take() {
+                    task.wake();
+                }
             }
         }
     }

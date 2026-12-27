@@ -12,6 +12,32 @@ macro_rules! gen_timer_tests {
             use futures_intrusive::timer::$timer_trait_type;
 
             #[test]
+            #[cfg(panic = "unwind")]
+            fn expired_timer_is_unlinked_before_waking() {
+                use std::panic::{catch_unwind, AssertUnwindSafe};
+
+                static CLOCK: MockClock = MockClock::new();
+                CLOCK.set_time(0);
+                let timer = $timer_type::new(&CLOCK);
+                let waker = panic_waker();
+                let cx = &mut Context::from_waker(&waker);
+                let first = timer.deadline(1);
+                let second = timer.deadline(2);
+                pin_mut!(first, second);
+                assert!(first.as_mut().poll(cx).is_pending());
+                assert!(second.as_mut().poll(cx).is_pending());
+
+                CLOCK.set_time(1);
+                let result = catch_unwind(AssertUnwindSafe(|| {
+                    timer.check_expirations();
+                }));
+                assert!(result.is_err());
+                assert_eq!(timer.next_expiration(), Some(2));
+                assert!(first.as_mut().poll(cx).is_ready());
+                assert!(second.as_mut().poll(cx).is_pending());
+            }
+
+            #[test]
             fn start_and_expire_timers() {
                 static TEST_CLOCK: MockClock = MockClock::new();
                 TEST_CLOCK.set_time(200);
