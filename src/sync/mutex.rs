@@ -329,7 +329,7 @@ pub struct GenericMutexLockFuture<'a, MutexType: RawMutex, T: 'a> {
 // Safety: Futures can be sent between threads as long as the underlying
 // mutex is thread-safe (Sync), which allows to poll/register/unregister from
 // a different thread.
-unsafe impl<'a, MutexType: RawMutex + Sync, T: 'a> Send
+unsafe impl<'a, MutexType: RawMutex + Sync, T: Send + 'a> Send
     for GenericMutexLockFuture<'a, MutexType, T>
 {
 }
@@ -497,6 +497,36 @@ mod if_std {
     pub type MutexGuard<'a, T> =
         GenericMutexGuard<'a, parking_lot::RawMutex, T>;
     /// A [`GenericMutexLockFuture`] for [`Mutex`].
+    ///
+    /// The future is `Send` only when the protected value is `Send`:
+    ///
+    /// ```compile_fail
+    /// use futures_intrusive::sync::Mutex;
+    /// use std::rc::Rc;
+    ///
+    /// fn require_send<T: Send>(_: T) {}
+    ///
+    /// let mutex = Mutex::new(Rc::new(7), true);
+    /// require_send(mutex.lock());
+    /// ```
+    ///
+    /// Values that are `Send` but not `Sync` remain supported. Non-`Send`
+    /// values can still be locked on the same thread:
+    ///
+    /// ```no_run
+    /// use futures_intrusive::sync::Mutex;
+    /// use std::cell::Cell;
+    /// use std::rc::Rc;
+    ///
+    /// fn require_send<T: Send>(_: T) {}
+    ///
+    /// let cell = Mutex::new(Cell::new(7), true);
+    /// require_send(cell.lock());
+    /// let string = Mutex::new(String::from("value"), true);
+    /// require_send(string.lock());
+    /// let local = Mutex::new(Rc::new(7), true);
+    /// let _future = local.lock();
+    /// ```
     pub type MutexLockFuture<'a, T> =
         GenericMutexLockFuture<'a, parking_lot::RawMutex, T>;
 }
